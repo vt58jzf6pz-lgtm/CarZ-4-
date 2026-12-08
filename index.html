@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CarZ 3D</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #140c07; color: #fff8eb;
+      font-family: system-ui, -apple-system, sans-serif;
+      user-select: none; touch-action: none;
+    }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    #hud {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
+      display: none; justify-content: space-between; align-items: flex-start; gap: 10px;
+      pointer-events: none;
+    }
+    .hud-group { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
+    .pill {
+      background: rgba(24, 15, 9, 0.88);
+      border: 2px solid #b36b2c;
+      border-radius: 12px; padding: 7px 12px;
+      font-weight: 700; font-size: 14px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+    }
+    .pill b { color: #ffd43b; }
+    .btn-small {
+      background: linear-gradient(180deg, #ff922b, #d9480f);
+      color: #fff; border: none; border-radius: 12px;
+      padding: 8px 13px; font-weight: 800; font-size: 13px; cursor: pointer;
+    }
+    .btn-small.muted { background: #4a3728; color: #d8c3a5; }
+
+    #radar-wrap {
+      position: fixed; top: 64px; right: 12px; z-index: 10;
+      width: 122px; height: 122px; border-radius: 50%;
+      background: rgba(20, 32, 18, 0.9);
+      border: 3px solid #94d82d; overflow: hidden;
+      display: none; pointer-events: auto; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+    }
+    #radar { width: 100%; height: 100%; }
+
+    #nuke-prompt {
+      position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%);
+      z-index: 25; display: none;
+      background: linear-gradient(180deg, #ff6b6b, #c92a2a);
+      color: #fff; border: 2px solid #ffe066; border-radius: 14px;
+      padding: 10px 18px; font-weight: 900; font-size: 15px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.65); pointer-events: none;
+    }
+
+    #banner {
+      position: fixed; top: 20%; left: 50%; transform: translate(-50%, -50%) scale(0.92);
+      z-index: 20; pointer-events: none; text-align: center;
+      font-size: clamp(22px, 5vw, 40px); font-weight: 900;
+      color: #ffe066; text-shadow: 0 4px 0 #7a1c0b, 0 10px 24px rgba(0,0,0,0.85);
+      opacity: 0; transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    #banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    #menu-screen {
+      position: fixed; inset: 0; z-index: 30;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; padding: 20px; text-align: center;
+      background: radial-gradient(circle at center, rgba(40,20,8,0.35), rgba(12,7,3,0.82));
+    }
+    .logo {
+      font-size: clamp(54px, 12vw, 98px); font-weight: 900; letter-spacing: 4px;
+      background: linear-gradient(180deg, #ffe066, #ff7b00, #c92a2a);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 8px 22px rgba(0,0,0,0.8));
+    }
+    .stats-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .menu-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 8px; }
+    .btn-play {
+      background: linear-gradient(180deg, #51cf66, #2b8a3e);
+      color: #fff; border: none; border-radius: 16px;
+      padding: 15px 38px; font-size: 20px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 8px 22px rgba(43,138,62,0.5);
+    }
+    .btn-garage {
+      background: linear-gradient(180deg, #ffa94d, #d9480f);
+      color: #fff; border: none; border-radius: 16px;
+      padding: 15px 28px; font-size: 18px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 8px 22px rgba(217,72,15,0.45);
+    }
+
+    #garage-modal {
+      position: fixed; inset: 0; z-index: 40;
+      display: none; flex-direction: column;
+      background: rgba(16, 10, 6, 0.96); padding: 16px;
+    }
+    .garage-header {
+      display: flex; justify-content: space-between; align-items: center;
+      max-width: 820px; width: 100%; margin: 0 auto 12px;
+    }
+    #garage-list {
+      max-width: 820px; width: 100%; margin: 0 auto;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      touch-action: pan-y; flex: 1; padding-right: 4px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 12px;
+    }
+    .upg-card {
+      background: #2b1c11; border: 2px solid #7d5025; border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .upg-card h3 { font-size: 16px; color: #ffd43b; }
+    .upg-card p { font-size: 12px; color: #e6ccb2; }
+    .upg-btn {
+      background: linear-gradient(180deg, #ffd43b, #f08c00);
+      color: #1e1206; border: none; border-radius: 10px;
+      padding: 10px; font-weight: 800; cursor: pointer;
+    }
+    .upg-btn:disabled { background: #49392b; color: #9c8874; cursor: not-allowed; }
+
+    #gameover-modal {
+      position: fixed; inset: 0; z-index: 35;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; background: rgba(20, 8, 8, 0.86); text-align: center; padding: 20px;
+    }
+
+    #mobile-controls {
+      position: fixed; bottom: 18px; left: 18px; right: 18px; z-index: 15;
+      display: none; justify-content: space-between; align-items: flex-end;
+      pointer-events: none;
+    }
+    #joy-base {
+      width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.35);
+      position: relative; pointer-events: auto;
+    }
+    #joy-knob {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: rgba(255, 190, 60, 0.88);
+      position: absolute; left: 36px; top: 36px;
+    }
+    #nitro-btn {
+      width: 78px; height: 78px; border-radius: 50%;
+      background: linear-gradient(180deg, #339af0, #1864ab);
+      color: #fff; font-weight: 900; font-size: 14px;
+      border: 2px solid #a5d8ff; pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+    <div class="hud-group">
+      <div class="pill">❤️ <span id="hud-lives">3</span> · HP <span id="hud-hp">100</span></div>
+      <div class="pill">Ур. <b id="hud-level">1</b></div>
+      <div class="pill">Счёт: <b id="hud-score">0</b></div>
+      <div class="pill">Рекорд: <b id="hud-best">0</b></div>
+      <div class="pill">🪙 <b id="hud-coins">0</b></div>
+      <div class="pill" id="hud-rocket" style="display:none; color:#74c0fc;">🚀 Ракеты: <span id="hud-rocket-t">10.0</span>с</div>
+    </div>
+    <div class="hud-group">
+      <button class="btn-small" id="btn-hud-garage">Гараж</button>
+      <button class="btn-small" id="btn-sound">🔊 Звук</button>
+      <button class="btn-small" id="btn-menu">Меню</button>
+    </div>
+  </div>
+
+  <div id="radar-wrap" title="Нажмите на карту во время ядерного удара"><canvas id="radar" width="122" height="122"></canvas></div>
+  <div id="nuke-prompt">☢️ НАЖМИТЕ НА КАРТУ ИЛИ ЭКРАН ДЛЯ ЯДЕРНОГО УДАРА</div>
+  <div id="banner"></div>
+
+  <div id="menu-screen">
+    <div class="logo">CarZ</div>
+    <div class="stats-row">
+      <div class="pill">🏆 Рекорд: <b id="menu-best">0</b></div>
+      <div class="pill">🪙 Монеты: <b id="menu-coins">0</b></div>
+    </div>
+    <div class="menu-actions">
+      <button class="btn-play" id="btn-play">▶ ИГРАТЬ</button>
+      <button class="btn-garage" id="btn-open-garage">🔧 ГАРАЖ</button>
+    </div>
+  </div>
+
+  <div id="garage-modal">
+    <div class="garage-header">
+      <div>
+        <h2>Гараж (Прокачка до 30 уровня)</h2>
+        <div class="pill" style="margin-top:6px; display:inline-block;">🪙 Монеты: <b id="garage-coins">0</b></div>
+      </div>
+      <button class="btn-small" id="btn-close-garage">✕ Закрыть</button>
+    </div>
+    <div id="garage-list"></div>
+  </div>
+
+  <div id="gameover-modal">
+    <h1 style="font-size: 40px; color: #ff6b6b;">МАШИНА УНИЧТОЖЕНА</h1>
+    <p id="go-stats" style="font-size: 18px;"></p>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+      <button class="btn-play" id="btn-retry">↻ ЕЩЁ РАЗ</button>
+      <button class="btn-garage" id="btn-go-garage">🔧 ГАРАЖ</button>
+    </div>
+  </div>
+
+  <div id="mobile-controls">
+    <div id="joy-base"><div id="joy-knob"></div></div>
+    <button id="nitro-btn">НИТРО</button>
+  </div>
+
+  <script>
+    // --- Звуковые эффекты (без голоса) ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let soundOn = true;
+
+    function playTone(freq, type, duration, gainVal = 0.08, slideTo = null) {
+      if (!soundOn) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playNukeBoom() {
+      if (!soundOn) return;
+      playTone(110, "sawtooth", 0.9, 0.22, 24);
+      playTone(62, "sine", 1.1, 0.2, 20);
+    }
+
+    let bannerTimer = null;
+    function showBanner(text) {
+      const el = document.getElementById("banner");
+      el.textContent = text;
+      el.classList.add("show");
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => { el.classList.remove("show"); }, 1750);
+    }
+
+    // --- Процедурные текстуры ---
+    function createSandTextures() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const g = c.getContext("2d");
+      g.fillStyle = "#e2b26b";
+      g.fillRect(0, 0, 512, 512);
+
+      for (let y = 0; y < 512; y += 16) {
+        g.strokeStyle = y % 32 === 0 ? "rgba(182, 122, 50, 0.24)" : "rgba(255, 226, 170, 0.18)";
+        g.lineWidth = 6;
+        g.beginPath();
+        for (let x = 0; x <= 512; x += 16) {
+          const wy = y + Math.sin(x * 0.025 + y * 0.02) * 4;
+          if (x === 0) g.moveTo(x, wy); else g.lineTo(x, wy);
+        }
+        g.stroke();
+      }
+      for (let i = 0; i < 4500; i++) {
+        g.fillStyle = i % 2 === 0 ? "rgba(105, 68, 25, 0.2)" : "rgba(255, 242, 204, 0.2)";
+        g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+
+      const colorTex = new THREE.CanvasTexture(c);
+      colorTex.wrapS = colorTex.wrapT = THREE.RepeatWrapping;
+      colorTex.repeat.set(30, 30);
+
+      const bumpTex = new THREE.CanvasTexture(c);
+      bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
+      bumpTex.repeat.set(30, 30);
+      return { colorTex, bumpTex };
+    }
+
+    function createStripeTexture(baseHex, stripeHex, vertical = true) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = baseHex;
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = stripeHex;
+      for (let i = 0; i < 256; i += 16) {
+        if (vertical) g.fillRect(i, 0, 4, 256);
+        else g.fillRect(0, i, 256, 4);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createMetalPlateTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#c93224";
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = "#ffd43b";
+      g.fillRect(104, 0, 48, 256);
+      g.strokeStyle = "rgba(255,255,255,0.22)";
+      g.lineWidth = 3;
+      g.strokeRect(8, 8, 240, 240);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // --- Сохранение ---
+    const SAVE_KEY = "carz_3d_save_v3";
+    const defaultSave = {
+      coins: 150,
+      best: 0,
+      upgrades: {
+        engine: 1, armor: 1, lives: 1, fireRate: 1,
+        damage: 1, range: 1, rocketPower: 1, magnet: 1
+      }
+    };
+    let save = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"));
+    save.upgrades = Object.assign({}, defaultSave.upgrades, save.upgrades || {});
+
+    function persistSave() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+      refreshUI();
+    }
+
+    const UPGRADE_DEFS = [
+      { key: "engine", name: "Двигатель", desc: "Скорость, разгон и турбо-тяга", baseCost: 35 },
+      { key: "armor", name: "Броня", desc: "Максимум HP за жизнь", baseCost: 35 },
+      { key: "lives", name: "Жизни машины", desc: "Дополнительные жизни (❤️)", baseCost: 90 },
+      { key: "fireRate", name: "Скорострельность", desc: "Спаренный пулемёт стреляет быстрее", baseCost: 40 },
+      { key: "damage", name: "Калибр пуль", desc: "Больше урона по зомби и боссам", baseCost: 45 },
+      { key: "range", name: "Прицел турели", desc: "Дальность автонаведения пулемёта", baseCost: 35 },
+      { key: "rocketPower", name: "Ракетный залп", desc: "Мощнее боеголовки ракет", baseCost: 55 },
+      { key: "magnet", name: "Сборщик монет", desc: "Притягивает монеты издалека", baseCost: 30 }
+    ];
+
+    function getUpgradeCost(def, lvl) {
+      return Math.round(def.baseCost * Math.pow(1.18, lvl - 1));
+    }
+
+    // --- Three.js сцена и освещение ---
+    const MAP_HALF = 280;
+    const MAX_ZOMBIES = 55;
+
+    const canvas = document.getElementById("game-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe6b168);
+    scene.fog = new THREE.FogExp2(0xe6b168, 0.002);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.5, 720);
+
+    const hemiLight = new THREE.HemisphereLight(0xfff5db, 0x7a4a1d, 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff0c0, 1.15);
+    dirLight.position.set(85, 130, 65);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 20;
+    dirLight.shadow.camera.far = 360;
+    const dCam = 115;
+    dirLight.shadow.camera.left = -dCam;
+    dirLight.shadow.camera.right = dCam;
+    dirLight.shadow.camera.top = dCam;
+    dirLight.shadow.camera.bottom = -dCam;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    // Плоская надёжная поверхность песка (y = 0, без провалов под текстуры)
+    const sandTex = createSandTextures();
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_HALF * 2.5, MAP_HALF * 2.5),
+      new THREE.MeshStandardMaterial({
+        map: sandTex.colorTex,
+        bumpMap: sandTex.bumpTex,
+        bumpScale: 0.25,
+        roughness: 0.92
+      })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = 0;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Песчано-гравийная трасса на поверхности y = 0.03
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x9e7b52, roughness: 0.9 });
+    const roadRing = new THREE.Mesh(new THREE.RingGeometry(64, 80, 64), roadMat);
+    roadRing.rotation.x = -Math.PI / 2;
+    roadRing.position.y = 0.03;
+    roadRing.receiveShadow = true;
+    scene.add(roadRing);
+
+    // Контрольная точка на трассе
+    const cpRing = new THREE.Mesh(
+      new THREE.RingGeometry(5.5, 7.2, 32),
+      new THREE.MeshBasicMaterial({ color: 0x38d9a9, side: THREE.DoubleSide })
+    );
+    cpRing.rotation.x = -Math.PI / 2;
+    cpRing.position.set(72, 0.08, 0);
+    scene.add(cpRing);
+    let cpAngle = 0;
+
+    // Границы карты
+    const borderMat = new THREE.MeshStandardMaterial({ color: 0x875427, roughness: 0.85 });
+    for (let i = 0; i < 4; i++) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(MAP_HALF * 2 + 12, 8, 8), borderMat);
+      const ang = i * Math.PI * 0.5;
+      wall.position.set(Math.sin(ang) * (MAP_HALF + 4), 4, Math.cos(ang) * (MAP_HALF + 4));
+      wall.rotation.y = ang;
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      scene.add(wall);
+    }
+
+    // Кактусы и камни (стоящие строго на y = 0)
+    const cactusTex = createStripeTexture("#2f7a2c", "#4ba33d", true);
+    const cactusMat = new THREE.MeshStandardMaterial({ map: cactusTex, bumpMap: cactusTex, bumpScale: 0.16, roughness: 0.72 });
+    const rockTex = createStripeTexture("#8f6b44", "#6e5031", false);
+    const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, bumpMap: rockTex, bumpScale: 0.3, roughness: 0.9 });
+
+    function buildSaguaroCactus(scale = 1) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.05 * scale, 1.35 * scale, 9.2 * scale, 12), cactusMat);
+      trunk.position.y = 4.6 * scale;
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      g.add(trunk);
+
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(1.05 * scale, 12, 10), cactusMat);
+      cap.position.y = 9.2 * scale;
+      cap.castShadow = true;
+      g.add(cap);
+
+      const armL1 = new THREE.Mesh(new THREE.CylinderGeometry(0.68 * scale, 0.75 * scale, 2.2 * scale, 10), cactusMat);
+      armL1.rotation.z = Math.PI / 2;
+      armL1.position.set(-1.55 * scale, 4.8 * scale, 0);
+      armL1.castShadow = true;
+      const armL2 = new THREE.Mesh(new THREE.CylinderGeometry(0.62 * scale, 0.68 * scale, 3.2 * scale, 10), cactusMat);
+      armL2.position.set(-2.5 * scale, 6.3 * scale, 0);
+      armL2.castShadow = true;
+      g.add(armL1, armL2);
+
+      const armR1 = new THREE.Mesh(new THREE.CylinderGeometry(0.68 * scale, 0.75 * scale, 2.0 * scale, 10), cactusMat);
+      armR1.rotation.z = Math.PI / 2;
+      armR1.position.set(1.45 * scale, 5.6 * scale, 0);
+      armR1.castShadow = true;
+      const armR2 = new THREE.Mesh(new THREE.CylinderGeometry(0.62 * scale, 0.68 * scale, 2.8 * scale, 10), cactusMat);
+      armR2.position.set(2.35 * scale, 6.9 * scale, 0);
+      armR2.castShadow = true;
+      g.add(armR1, armR2);
+
+      return g;
+    }
+
+    function buildDesertRock(scale = 1) {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6 * scale, 1), rockMat);
+      base.scale.set(1.3, 0.7, 1.1);
+      base.position.y = 1.4 * scale;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      g.add(base);
+      return g;
+    }
+
+    const propGroup = new THREE.Group();
+    scene.add(propGroup);
+    const props = [];
+    for (let i = 0; i < 65; i++) {
+      const px = (Math.random() * 2 - 1) * (MAP_HALF - 22);
+      const pz = (Math.random() * 2 - 1) * (MAP_HALF - 22);
+      if (Math.hypot(px, pz) < 28) continue;
+      const dRing = Math.hypot(px, pz);
+      if (dRing > 61 && dRing < 83) continue; // не ставим препятствия прямо на трассе
+      const sc = 0.85 + (i % 4) * 0.16;
+      const mesh = i % 2 === 0 ? buildSaguaroCactus(sc) : buildDesertRock(sc);
+      mesh.position.set(px, 0, pz);
+      mesh.rotation.y = i * 1.1;
+      propGroup.add(mesh);
+      props.push({ x: px, z: pz, r: 3.1 * sc });
+    }
+
+    // --- Машинка и спаренный пулемёт ---
+    const carTex = createMetalPlateTexture();
+    const carGroup = new THREE.Group();
+
+    const lowerChassis = new THREE.Mesh(
+      new THREE.BoxGeometry(4.6, 1.4, 7.8),
+      new THREE.MeshStandardMaterial({ map: carTex, metalness: 0.45, roughness: 0.35 })
+    );
+    lowerChassis.position.y = 1.65;
+    lowerChassis.castShadow = true;
+    lowerChassis.receiveShadow = true;
+    carGroup.add(lowerChassis);
+
+    const upperBody = new THREE.Mesh(
+      new THREE.BoxGeometry(4.1, 1.0, 5.4),
+      new THREE.MeshStandardMaterial({ map: carTex, metalness: 0.4, roughness: 0.4 })
+    );
+    upperBody.position.set(0, 2.75, -0.3);
+    upperBody.castShadow = true;
+    carGroup.add(upperBody);
+
+    const cabinMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(3.6, 1.25, 3.2),
+      new THREE.MeshStandardMaterial({ color: 0x1f3a4d, metalness: 0.65, roughness: 0.15 })
+    );
+    cabinMesh.position.set(0, 3.8, -0.5);
+    cabinMesh.castShadow = true;
+    carGroup.add(cabinMesh);
+
+    const bumper = new THREE.Mesh(
+      new THREE.BoxGeometry(4.8, 0.8, 0.9),
+      new THREE.MeshStandardMaterial({ color: 0x2b2d30, metalness: 0.75, roughness: 0.35 })
+    );
+    bumper.position.set(0, 1.45, 4.1);
+    bumper.castShadow = true;
+    carGroup.add(bumper);
+
+    const wheelMeshes = [];
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.88 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xb8bec4, metalness: 0.8, roughness: 0.25 });
+    for (const wx of [-2.45, 2.45]) {
+      for (const wz of [-2.55, 2.55]) {
+        const wg = new THREE.Group();
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 1.05, 16), tireMat);
+        tire.rotation.z = Math.PI / 2;
+        tire.castShadow = true;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.12, 10), rimMat);
+        rim.rotation.z = Math.PI / 2;
+        wg.add(tire, rim);
+        wg.position.set(wx, 1.25, wz);
+        carGroup.add(wg);
+        wheelMeshes.push(wg);
+      }
+    }
+
+    const turretPivot = new THREE.Group();
+    turretPivot.position.set(0, 4.65, -0.3);
+    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x2c3036, metalness: 0.8, roughness: 0.28 });
+    const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.7, 14), gunMetal);
+    turretBase.castShadow = true;
+    const gunHousing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.6), gunMetal);
+    gunHousing.position.set(0, 0.55, 0.2);
+    gunHousing.castShadow = true;
+    const barrelGeo = new THREE.CylinderGeometry(0.18, 0.22, 4.2, 10);
+    barrelGeo.rotateX(Math.PI / 2);
+    const barrelL = new THREE.Mesh(barrelGeo, gunMetal);
+    barrelL.position.set(-0.36, 0.55, 2.4);
+    const barrelR = new THREE.Mesh(barrelGeo, gunMetal);
+    barrelR.position.set(0.36, 0.55, 2.4);
+    const muzzleFlash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0 })
+    );
+    muzzleFlash.position.set(0, 0.55, 4.65);
+    turretPivot.add(turretBase, gunHousing, barrelL, barrelR, muzzleFlash);
+    carGroup.add(turretPivot);
+    scene.add(carGroup);
+
+    // --- Подвижные 3D-зомби ---
+    const zombieSkinTex = createStripeTexture("#5f9614", "#47750b", false);
+    const exploderSkinTex = createStripeTexture("#e8590c", "#b83b04", false);
+    const shirtTex = createStripeTexture("#364fc7", "#23368c", true);
+
+    function createZombieMesh(isBoss, isExploder) {
+      const root = new THREE.Group();
+      const s = isBoss ? 3.25 : (isExploder ? 1.18 : 1.0);
+      const skinMat = new THREE.MeshStandardMaterial({
+        map: isExploder ? exploderSkinTex : zombieSkinTex,
+        bumpMap: isExploder ? exploderSkinTex : zombieSkinTex,
+        bumpScale: 0.12, roughness: 0.72
+      });
+      const shirtMat = new THREE.MeshStandardMaterial({
+        map: shirtTex, color: isBoss ? 0x6b2c2c : 0xffffff, roughness: 0.8
+      });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x242636, roughness: 0.85 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.65 * s, 2.25 * s, 0.95 * s), shirtMat);
+      torso.position.y = 2.75 * s; torso.castShadow = true; root.add(torso);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.32 * s, 1.32 * s, 1.32 * s), skinMat);
+      head.position.y = 4.55 * s; head.castShadow = true; root.add(head);
+
+      const legGeo = new THREE.BoxGeometry(0.62 * s, 1.72 * s, 0.68 * s);
+      const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+      leftLeg.position.set(-0.45 * s, 0.86 * s, 0); leftLeg.castShadow = true;
+      const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+      rightLeg.position.set(0.45 * s, 0.86 * s, 0); rightLeg.castShadow = true;
+      root.add(leftLeg, rightLeg);
+
+      const armGeo = new THREE.BoxGeometry(0.52 * s, 1.65 * s, 0.52 * s);
+      const leftArm = new THREE.Mesh(armGeo, skinMat);
+      leftArm.position.set(-1.12 * s, 2.9 * s, 0.45 * s); leftArm.rotation.x = -0.75; leftArm.castShadow = true;
+      const rightArm = new THREE.Mesh(armGeo, skinMat);
+      rightArm.position.set(1.12 * s, 2.9 * s, 0.45 * s); rightArm.rotation.x = -0.75; rightArm.castShadow = true;
+      root.add(leftArm, rightArm);
+
+      const hpBg = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.4 * s, 0.32 * s),
+        new THREE.MeshBasicMaterial({ color: 0x1e1e1e, side: THREE.DoubleSide })
+      );
+      hpBg.position.y = 5.8 * s;
+      const hpBar = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.3 * s, 0.22 * s),
+        new THREE.MeshBasicMaterial({ color: isBoss ? 0xff4d4d : 0x51cf66, side: THREE.DoubleSide })
+      );
+      hpBar.position.set(0, 5.8 * s, 0.03);
+      root.add(hpBg, hpBar);
+
+      root.userData = { leftLeg, rightLeg, leftArm, rightArm, hpBar, s };
+      return root;
+    }
+
+    function createRocketMesh() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.28, 1.65, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf1f3f5, metalness: 0.6, roughness: 0.3 })
+      );
+      body.rotation.x = Math.PI / 2;
+      const warhead = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 0.72, 10),
+        new THREE.MeshStandardMaterial({ color: 0xe03131, metalness: 0.5, roughness: 0.35 })
+      );
+      warhead.rotation.x = Math.PI / 2; warhead.position.z = 1.18;
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.22, 0.85, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffd43b })
+      );
+      flame.rotation.x = -Math.PI / 2; flame.position.z = -1.2;
+      g.add(body, warhead, flame);
+      return g;
+    }
+
+    // --- Состояние игры ---
+    let gameActive = false;
+    let gameOver = false;
+    let gameTime = 0;
+    let score = 0;
+    let level = 1;
+    let killsInLevel = 0;
+    let bossSpawnedForLevel = 0;
+    let nukeCrateSpawnedForLevel = 0;
+    let nukeReady = false;
+    let spawnTimer = 0;
+    let rocketCrateTimer = 11;
+    let rocketBuffTimer = 0;
+    let rocketFireTimer = 0;
+    let turretCooldown = 0;
+    let hitCooldown = 0;
+    let flashTimer = 0;
+    let multiKillCount = 0;
+    let multiKillTimer = 0;
+    let camShake = 0;
+
+    const camPos = new THREE.Vector3(0, 18, -24);
+    const camLook = new THREE.Vector3(0, 2.5, 0);
+
+    const car = { x: 0, z: 0, angle: 0, speed: 0, lives: 3, maxHp: 100, hp: 100 };
+
+    const zombies = [];
+    const bullets = [];
+    const rockets = [];
+    const coins = [];
+    const crates = [];
+    const nukeCrates = [];
+    const fxList = [];
+
+    function maxLivesFromUpgrade() { return 2 + save.upgrades.lives; }
+    function maxHpFromUpgrade() { return 85 + save.upgrades.armor * 15; }
+
+    function clearEntities() {
+      for (const z of zombies) scene.remove(z.mesh);
+      for (const b of bullets) scene.remove(b.mesh);
+      for (const r of rockets) scene.remove(r.mesh);
+      for (const c of coins) scene.remove(c.mesh);
+      for (const cr of crates) scene.remove(cr.mesh);
+      for (const nc of nukeCrates) scene.remove(nc.mesh);
+      for (const f of fxList) scene.remove(f.mesh);
+      zombies.length = 0; bullets.length = 0; rockets.length = 0;
+      coins.length = 0; crates.length = 0; nukeCrates.length = 0; fxList.length = 0;
+    }
+
+    function startNewRun() {
+      clearEntities();
+      gameActive = true;
+      gameOver = false;
+      gameTime = 0;
+      score = 0;
+      level = 1;
+      killsInLevel = 0;
+      bossSpawnedForLevel = 0;
+      nukeCrateSpawnedForLevel = 0;
+      nukeReady = false;
+      spawnTimer = 0.5;
+      rocketCrateTimer = 10;
+      rocketBuffTimer = 0;
+      rocketFireTimer = 0;
+      turretCooldown = 0;
+      hitCooldown = 0;
+      multiKillCount = 0;
+      multiKillTimer = 0;
+      camShake = 0;
+      cpAngle = 0;
+      cpRing.position.set(72, 0.08, 0);
+
+      car.x = 0; car.z = 0; car.angle = 0; car.speed = 0;
+      car.lives = maxLivesFromUpgrade();
+      car.maxHp = maxHpFromUpgrade();
+      car.hp = car.maxHp;
+
+      camPos.set(0, 18, -24);
+      camLook.set(0, 2.5, 0);
+
+      document.getElementById("nuke-prompt").style.display = "none";
+      document.getElementById("menu-screen").style.display = "none";
+      document.getElementById("gameover-modal").style.display = "none";
+      document.getElementById("garage-modal").style.display = "none";
+      document.getElementById("hud").style.display = "flex";
+      document.getElementById("radar-wrap").style.display = "block";
+      if (isTouchDevice) document.getElementById("mobile-controls").style.display = "flex";
+
+      showBanner("УРОВЕНЬ 1 — ВПЕРЁД!");
+      refreshUI();
+    }
+
+    function checkLevelMilestones() {
+      // Ядерный ящик на каждом 5 уровне (5, 10, 15, 20...)
+      if (level % 5 === 0 && nukeCrateSpawnedForLevel !== level) {
+        nukeCrateSpawnedForLevel = level;
+        spawnNukeCrate();
+      }
+      // Гигантский босс каждые 10 уровней
+      if (level % 10 === 0 && bossSpawnedForLevel !== level) {
+        bossSpawnedForLevel = level;
+        spawnZombie(true);
+      }
+    }
+
+    function spawnZombie(forceBoss = false) {
+      if (!forceBoss && zombies.length >= MAX_ZOMBIES) return;
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 75 + Math.random() * 45;
+      const x = Math.max(-MAP_HALF + 10, Math.min(MAP_HALF - 10, car.x + Math.cos(ang) * dist));
+      const z = Math.max(-MAP_HALF + 10, Math.min(MAP_HALF - 10, car.z + Math.sin(ang) * dist));
+
+      const isBoss = forceBoss;
+      const isExploder = !isBoss && level >= 2 && Math.random() < 0.22;
+      const hpBase = isBoss ? 650 + level * 140 : (35 + level * 12) * (isExploder ? 0.8 : 1);
+
+      const mesh = createZombieMesh(isBoss, isExploder);
+      mesh.position.set(x, 0, z);
+      scene.add(mesh);
+
+      zombies.push({
+        x, z,
+        r: isBoss ? 4.8 : (isExploder ? 1.8 : 1.5),
+        speed: isBoss ? 9.5 : (isExploder ? 18.5 : 12.5 + Math.min(8, level * 0.4)),
+        hp: hpBase, maxHp: hpBase,
+        isBoss, isExploder,
+        walkPhase: Math.random() * Math.PI * 2,
+        mesh
+      });
+
+      if (isBoss) showBanner(`ГИГАНТСКИЙ БОСС — УР. ${level}!`);
+    }
+
+    function spawnRocketCrate() {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 25 + Math.random() * 65;
+      const x = Math.max(-MAP_HALF + 15, Math.min(MAP_HALF - 15, car.x + Math.cos(ang) * dist));
+      const z = Math.max(-MAP_HALF + 15, Math.min(MAP_HALF - 15, car.z + Math.sin(ang) * dist));
+
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 3.2, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x339af0, emissive: 0x1864ab, emissiveIntensity: 0.65 })
+      );
+      mesh.position.set(x, 1.6, z);
+      mesh.castShadow = true;
+      scene.add(mesh);
+      crates.push({ x, z, mesh });
+      showBanner("🚀 Ракетный ящик на карте!");
+    }
+
+    function spawnNukeCrate() {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 28 + Math.random() * 55;
+      const x = Math.max(-MAP_HALF + 18, Math.min(MAP_HALF - 18, car.x + Math.cos(ang) * dist));
+      const z = Math.max(-MAP_HALF + 18, Math.min(MAP_HALF - 18, car.z + Math.sin(ang) * dist));
+
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 3.8, 3.8),
+        new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xe03131, emissiveIntensity: 0.85 })
+      );
+      mesh.position.set(x, 1.9, z);
+      mesh.castShadow = true;
+      scene.add(mesh);
+      nukeCrates.push({ x, z, mesh });
+      showBanner("☢️ ЯДЕРНЫЙ ЯЩИК ПОЯВИЛСЯ!");
+    }
+
+    function triggerNuclearStrike(targetX, targetZ) {
+      if (!nukeReady || !gameActive || gameOver) return;
+      nukeReady = false;
+      document.getElementById("nuke-prompt").style.display = "none";
+
+      const x = Math.max(-MAP_HALF + 10, Math.min(MAP_HALF - 10, targetX));
+      const z = Math.max(-MAP_HALF + 10, Math.min(MAP_HALF - 10, targetZ));
+
+      spawnExplosionFx(x, z, 7.5, 1.6);
+      playNukeBoom();
+      showBanner("☢️ ЯДЕРНЫЙ ВЗРЫВ!");
+
+      for (let i = zombies.length - 1; i >= 0; i--) {
+        const d = Math.hypot(zombies[i].x - x, zombies[i].z - z);
+        if (d < 48) {
+          zombies[i].hp -= 9999;
+          if (zombies[i].hp <= 0) killZombie(i);
+        }
+      }
+    }
+
+    function spawnCoin(x, z, value = 5) {
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.1, 0.4, 14),
+        new THREE.MeshStandardMaterial({ color: 0xffd43b, emissive: 0xf08c00, emissiveIntensity: 0.4, metalness: 0.6 })
+      );
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.set(x, 1.2, z);
+      scene.add(mesh);
+      coins.push({ x, z, value, mesh });
+    }
+
+    function spawnExplosionFx(x, z, scale = 1, shakeAmt = 0.35) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(2.2 * scale, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xff922b, transparent: true, opacity: 0.88 })
+      );
+      mesh.position.set(x, 2.0, z);
+      scene.add(mesh);
+      fxList.push({ mesh, life: 0.32, maxLife: 0.32, scale });
+      camShake = Math.min(1.8, camShake + shakeAmt);
+      playTone(125, "sawtooth", 0.26, 0.15, 38);
+    }
+
+    function damageCar(amount) {
+      if (hitCooldown > 0 || gameOver) return;
+      car.hp -= amount;
+      hitCooldown = 0.65;
+      camShake = Math.min(1.6, camShake + 0.55);
+      playTone(185, "square", 0.16, 0.11, 70);
+
+      if (car.hp <= 0) {
+        car.lives -= 1;
+        if (car.lives > 0) {
+          car.hp = car.maxHp;
+          showBanner(`ОСТАЛОСЬ ЖИЗНЕЙ: ${car.lives}`);
+        } else {
+          car.hp = 0;
+          gameOver = true;
+          gameActive = false;
+          nukeReady = false;
+          document.getElementById("nuke-prompt").style.display = "none";
+          if (score > save.best) save.best = score;
+          persistSave();
+          document.getElementById("go-stats").textContent =
+            `Уровень: ${level} · Счёт: ${score} · Рекорд: ${save.best}`;
+          document.getElementById("gameover-modal").style.display = "flex";
+        }
+      }
+      refreshUI();
+    }
+
+    function killZombie(idx) {
+      const z = zombies[idx];
+      spawnExplosionFx(z.x, z.z, z.isBoss ? 3.4 : (z.isExploder ? 2.1 : 0.95), z.isBoss ? 1.2 : 0.3);
+
+      multiKillCount += 1;
+      multiKillTimer = 2.2;
+      if (multiKillCount === 2) showBanner("⚡ ДАБЛ КИЛЛ!");
+      else if (multiKillCount === 3) showBanner("🔥 ТРИПЛ КИЛЛ!");
+      else if (multiKillCount >= 5 && multiKillCount % 5 === 0) showBanner("💥 МЕГА БОЙНЯ!");
+
+      if (z.isExploder && Math.hypot(car.x - z.x, car.z - z.z) < 13) {
+        damageCar(28);
+      }
+
+      const coinCount = z.isBoss ? 18 : (z.isExploder ? 3 : 1);
+      for (let c = 0; c < coinCount; c++) {
+        spawnCoin(z.x + (Math.random() - 0.5) * 3, z.z + (Math.random() - 0.5) * 3, z.isBoss ? 12 : 5);
+      }
+
+      score += z.isBoss ? 250 : (z.isExploder ? 25 : 15);
+      if (score > save.best) save.best = score;
+
+      if (z.isBoss) {
+        showBanner("БОСС ПОВЕРЖЕН!");
+        level += 1;
+        killsInLevel = 0;
+        checkLevelMilestones();
+      } else {
+        killsInLevel += 1;
+        const needKills = 8 + level * 3;
+        if (killsInLevel >= needKills) {
+          level += 1;
+          killsInLevel = 0;
+          showBanner(`УРОВЕНЬ ${level}!`);
+          checkLevelMilestones();
+        }
+      }
+
+      scene.remove(z.mesh);
+      zombies.splice(idx, 1);
+      refreshUI();
+    }
+
+    // --- Управление ---
+    const keys = {};
+    window.addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
+    window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+
+    const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    const joy = { active: false, dx: 0, dy: 0, nitro: false };
+    const joyBase = document.getElementById("joy-base");
+    const joyKnob = document.getElementById("joy-knob");
+    const nitroBtn = document.getElementById("nitro-btn");
+
+    joyBase.addEventListener("touchstart", (e) => {
+      e.preventDefault(); joy.active = true; updateJoy(e.touches[0]);
+    }, { passive: false });
+    joyBase.addEventListener("touchmove", (e) => {
+      e.preventDefault(); if (joy.active) updateJoy(e.touches[0]);
+    }, { passive: false });
+    joyBase.addEventListener("touchend", () => {
+      joy.active = false; joy.dx = 0; joy.dy = 0;
+      joyKnob.style.left = "36px"; joyKnob.style.top = "36px";
+    });
+
+    function updateJoy(touch) {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const maxR = 36;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyKnob.style.left = `${36 + dx}px`;
+      joyKnob.style.top = `${36 + dy}px`;
+      joy.dx = dx / maxR;
+      joy.dy = dy / maxR;
+    }
+
+    nitroBtn.addEventListener("touchstart", (e) => { e.preventDefault(); joy.nitro = true; }, { passive: false });
+    nitroBtn.addEventListener("touchend", () => { joy.nitro = false; });
+
+    // Клик по радару во время готовности ядерного удара
+    const radarEl = document.getElementById("radar");
+    const radarCtx = radarEl.getContext("2d");
+    radarEl.addEventListener("click", (e) => {
+      if (!nukeReady) return;
+      const rect = radarEl.getBoundingClientRect();
+      const rx = (e.clientX - rect.left - rect.width / 2) / (rect.width / 2);
+      const ry = (e.clientY - rect.top - rect.height / 2) / (rect.height / 2);
+      triggerNuclearStrike(car.x + rx * 120, car.z + ry * 120);
+    });
+
+    // Клик по экрану во время готовности ядерного удара (удобно и на ПК, и на телефоне)
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!nukeReady || !gameActive || gameOver) return;
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = -(e.clientY / window.innerHeight) * 2 + 1;
+      triggerNuclearStrike(car.x + nx * 65, car.z - ny * 65);
+    });
+
+    function drawRadar() {
+      radarCtx.clearRect(0, 0, 122, 122);
+      radarCtx.fillStyle = "rgba(22, 36, 18, 0.92)";
+      radarCtx.beginPath(); radarCtx.arc(61, 61, 59, 0, Math.PI * 2); radarCtx.fill();
+
+      const scale = 55 / 120;
+      radarCtx.fillStyle = "#ffffff";
+      radarCtx.beginPath(); radarCtx.arc(61, 61, 3.5, 0, Math.PI * 2); radarCtx.fill();
+
+      for (const nc of nukeCrates) {
+        const rx = 61 + (nc.x - car.x) * scale;
+        const ry = 61 + (nc.z - car.z) * scale;
+        if (Math.hypot(rx - 61, ry - 61) <= 55) {
+          radarCtx.fillStyle = "#ffe066";
+          radarCtx.beginPath(); radarCtx.arc(rx, ry, 5, 0, Math.PI * 2); radarCtx.fill();
+        }
+      }
+
+      radarCtx.fillStyle = "#4dabf7";
+      for (const cr of crates) {
+        const rx = 61 + (cr.x - car.x) * scale;
+        const ry = 61 + (cr.z - car.z) * scale;
+        if (Math.hypot(rx - 61, ry - 61) <= 55) radarCtx.fillRect(rx - 3, ry - 3, 6, 6);
+      }
+
+      for (const z of zombies) {
+        const rx = 61 + (z.x - car.x) * scale;
+        const ry = 61 + (z.z - car.z) * scale;
+        if (Math.hypot(rx - 61, ry - 61) <= 55) {
+          radarCtx.fillStyle = z.isBoss ? "#ff2e2e" : "#74b816";
+          radarCtx.beginPath(); radarCtx.arc(rx, ry, z.isBoss ? 4.5 : 2.3, 0, Math.PI * 2); radarCtx.fill();
+        }
+      }
+    }
+
+    // --- Основной цикл ---
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (gameActive && !gameOver) {
+        gameTime += dt;
+        if (hitCooldown > 0) hitCooldown -= dt;
+        if (multiKillTimer > 0) {
+          multiKillTimer -= dt;
+          if (multiKillTimer <= 0) multiKillCount = 0;
+        }
+        if (flashTimer > 0) {
+          flashTimer -= dt;
+          muzzleFlash.material.opacity = flashTimer > 0 ? 0.9 : 0;
+        }
+
+        let throttle = (keys["w"] || keys["arrowup"] ? 1 : 0) - (keys["s"] || keys["arrowdown"] ? 0.7 : 0);
+        let steer = (keys["a"] || keys["arrowleft"] ? 1 : 0) - (keys["d"] || keys["arrowright"] ? 1 : 0);
+        const nitro = Boolean(keys["shift"] || joy.nitro);
+
+        if (joy.active) { throttle = -joy.dy; steer = -joy.dx; }
+
+        const topSpeed = (36 + save.upgrades.engine * 2.2) * (nitro ? 1.45 : 1);
+        car.speed += throttle * 72 * dt;
+        car.speed *= Math.pow(0.18, dt);
+        car.speed = Math.max(-18, Math.min(topSpeed, car.speed));
+
+        const rev = car.speed < -1 ? -1 : 1;
+        if (Math.abs(car.speed) > 0.6) car.angle += steer * 2.55 * dt * rev;
+
+        const nextX = car.x + Math.sin(car.angle) * car.speed * dt;
+        const nextZ = car.z + Math.cos(car.angle) * car.speed * dt;
+
+        let blocked = false;
+        for (const p of props) {
+          if (Math.hypot(nextX - p.x, nextZ - p.z) < p.r + 2.4) { blocked = true; break; }
+        }
+        if (!blocked) {
+          car.x = Math.max(-MAP_HALF + 4, Math.min(MAP_HALF - 4, nextX));
+          car.z = Math.max(-MAP_HALF + 4, Math.min(MAP_HALF - 4, nextZ));
+        } else {
+          car.speed *= -0.35;
+        }
+
+        carGroup.position.set(car.x, 0, car.z);
+        carGroup.rotation.y = car.angle;
+        for (const w of wheelMeshes) w.children[0].rotation.x += car.speed * dt * 0.85;
+
+        dirLight.position.set(car.x + 75, 125, car.z + 60);
+        dirLight.target.position.set(car.x, 0, car.z);
+
+        // Контрольная точка на трассе за бонусные монеты
+        if (Math.hypot(car.x - cpRing.position.x, car.z - cpRing.position.z) < 9.5) {
+          cpAngle += 1.05;
+          cpRing.position.set(Math.cos(cpAngle) * 72, 0.08, Math.sin(cpAngle) * 72);
+          save.coins += 15;
+          score += 30;
+          playTone(880, "triangle", 0.12, 0.06, 1320);
+          refreshUI();
+        }
+
+        // Спавн зомби
+        const hordeFactor = 1 + Math.floor(gameTime / 10) * 0.14;
+        spawnTimer -= dt;
+        const spawnInterval = Math.max(0.35, (1.45 - level * 0.04) / hordeFactor);
+        if (spawnTimer <= 0) {
+          spawnZombie(false);
+          spawnTimer = spawnInterval;
+        }
+
+        // Ракетные ящики
+        rocketCrateTimer -= dt;
+        if (rocketCrateTimer <= 0 && crates.length < 2) {
+          spawnRocketCrate();
+          rocketCrateTimer = 18;
+        }
+
+        if (rocketBuffTimer > 0) {
+          rocketBuffTimer -= dt;
+          rocketFireTimer -= dt;
+          if (rocketFireTimer <= 0 && zombies.length > 0) {
+            rocketFireTimer = 0.42;
+            const target = zombies[0];
+            const rMesh = createRocketMesh();
+            rMesh.position.set(car.x, 4.8, car.z);
+            scene.add(rMesh);
+            rockets.push({
+              x: car.x, z: car.z, speed: 60,
+              dmg: 45 + save.upgrades.rocketPower * 18,
+              target, mesh: rMesh
+            });
+            playTone(520, "triangle", 0.12, 0.07, 880);
+          }
+          document.getElementById("hud-rocket").style.display = "inline-block";
+          document.getElementById("hud-rocket-t").textContent = rocketBuffTimer.toFixed(1);
+        } else {
+          document.getElementById("hud-rocket").style.display = "none";
+        }
+
+        // Автонаведение и стрельба пулемёта
+        const range = 36 + save.upgrades.range * 3.5;
+        let nearest = null;
+        let bestDist = range;
+        for (const z of zombies) {
+          const d = Math.hypot(z.x - car.x, z.z - car.z);
+          if (d < bestDist) { bestDist = d; nearest = z; }
+        }
+
+        turretCooldown -= dt;
+        if (nearest) {
+          const worldAim = Math.atan2(nearest.x - car.x, nearest.z - car.z);
+          turretPivot.rotation.y = worldAim - car.angle;
+          const fireDelay = Math.max(0.06, 0.28 - save.upgrades.fireRate * 0.01);
+          if (turretCooldown <= 0) {
+            turretCooldown = fireDelay;
+            flashTimer = 0.045;
+            muzzleFlash.rotation.z = Math.random() * Math.PI;
+            const bMesh = new THREE.Mesh(
+              new THREE.SphereGeometry(0.32, 6, 6),
+              new THREE.MeshBasicMaterial({ color: 0xffe066 })
+            );
+            bMesh.position.set(car.x, 5.2, car.z);
+            scene.add(bMesh);
+            bullets.push({
+              x: car.x, z: car.z,
+              vx: Math.sin(worldAim) * 98, vz: Math.cos(worldAim) * 98,
+              dmg: 14 + save.upgrades.damage * 6,
+              life: 1.1, mesh: bMesh
+            });
+            playTone(760, "square", 0.05, 0.032, 320);
+          }
+        }
+
+        // Пули
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
+          b.mesh.position.set(b.x, 5.2, b.z);
+          let hit = false;
+          for (let j = zombies.length - 1; j >= 0; j--) {
+            const z = zombies[j];
+            if (Math.hypot(z.x - b.x, z.z - b.z) < z.r + 1.1) {
+              z.hp -= b.dmg; hit = true;
+              if (z.hp <= 0) killZombie(j);
+              break;
+            }
+          }
+          if (hit || b.life <= 0) { scene.remove(b.mesh); bullets.splice(i, 1); }
+        }
+
+        // Ракеты
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          const tx = r.target && r.target.hp > 0 ? r.target.x : r.x + Math.sin(car.angle) * 20;
+          const tz = r.target && r.target.hp > 0 ? r.target.z : r.z + Math.cos(car.angle) * 20;
+          const ang = Math.atan2(tx - r.x, tz - r.z);
+          r.x += Math.sin(ang) * r.speed * dt;
+          r.z += Math.cos(ang) * r.speed * dt;
+          r.mesh.position.set(r.x, 4.5, r.z);
+          r.mesh.rotation.y = ang;
+          r.mesh.children[2].scale.setScalar(0.8 + Math.sin(now * 0.05) * 0.35);
+
+          let detonated = false;
+          for (let j = zombies.length - 1; j >= 0; j--) {
+            if (Math.hypot(zombies[j].x - r.x, zombies[j].z - r.z) < zombies[j].r + 2.2) { detonated = true; break; }
+          }
+          if (detonated || Math.hypot(r.x - car.x, r.z - car.z) > 140) {
+            spawnExplosionFx(r.x, r.z, 1.85, 0.4);
+            for (let j = zombies.length - 1; j >= 0; j--) {
+              if (Math.hypot(zombies[j].x - r.x, zombies[j].z - r.z) < 11) {
+                zombies[j].hp -= r.dmg;
+                if (zombies[j].hp <= 0) killZombie(j);
+              }
+            }
+            scene.remove(r.mesh); rockets.splice(i, 1);
+          }
+        }
+
+        // Зомби
+        for (let i = zombies.length - 1; i >= 0; i--) {
+          const z = zombies[i];
+          const ang = Math.atan2(car.x - z.x, car.z - z.z);
+          z.x += Math.sin(ang) * z.speed * dt;
+          z.z += Math.cos(ang) * z.speed * dt;
+          z.walkPhase += dt * z.speed * 0.7;
+
+          z.mesh.position.set(z.x, 0, z.z);
+          z.mesh.rotation.y = ang;
+          const swing = Math.sin(z.walkPhase) * 0.65;
+          z.mesh.userData.leftLeg.rotation.x = swing;
+          z.mesh.userData.rightLeg.rotation.x = -swing;
+          z.mesh.userData.leftArm.rotation.x = -0.75 - swing * 0.4;
+          z.mesh.userData.rightArm.rotation.x = -0.75 + swing * 0.4;
+
+          z.mesh.userData.hpBar.scale.x = Math.max(0.02, z.hp / z.maxHp);
+          z.mesh.userData.hpBar.lookAt(camera.position);
+
+          if (Math.hypot(car.x - z.x, car.z - z.z) < z.r + 3.2) {
+            if (z.isExploder) { damageCar(28); killZombie(i); continue; }
+            else damageCar(z.isBoss ? 22 : 10);
+          }
+        }
+
+        // Обычные ракетные ящики
+        for (let i = crates.length - 1; i >= 0; i--) {
+          const cr = crates[i];
+          cr.mesh.rotation.y += dt * 2.2;
+          if (Math.hypot(car.x - cr.x, car.z - cr.z) < 5.5) {
+            rocketBuffTimer = 10;
+            rocketFireTimer = 0.05;
+            showBanner("🚀 РАКЕТЫ НА 10 СЕКУНД!");
+            scene.remove(cr.mesh); crates.splice(i, 1);
+          }
+        }
+
+        // Ядерные ящики (каждые 5 уровней)
+        for (let i = nukeCrates.length - 1; i >= 0; i--) {
+          const nc = nukeCrates[i];
+          nc.mesh.rotation.y += dt * 2.6;
+          if (Math.hypot(car.x - nc.x, car.z - nc.z) < 5.8) {
+            nukeReady = true;
+            document.getElementById("nuke-prompt").style.display = "block";
+            showBanner("☢️ ЯДЕРНЫЙ ЗАРЯД ПОЛУЧЕН!");
+            playTone(660, "triangle", 0.2, 0.09, 1120);
+            scene.remove(nc.mesh); nukeCrates.splice(i, 1);
+          }
+        }
+
+        // Монеты
+        const magnetR = 8 + save.upgrades.magnet * 2.2;
+        for (let i = coins.length - 1; i >= 0; i--) {
+          const c = coins[i];
+          c.mesh.rotation.z += dt * 3;
+          const d = Math.hypot(car.x - c.x, car.z - c.z);
+          if (d < magnetR) {
+            const ang = Math.atan2(car.x - c.x, car.z - c.z);
+            c.x += Math.sin(ang) * 42 * dt; c.z += Math.cos(ang) * 42 * dt;
+            c.mesh.position.set(c.x, 1.2, c.z);
+          }
+          if (d < 3.6) {
+            save.coins += c.value;
+            playTone(980, "sine", 0.08, 0.05, 1320);
+            scene.remove(c.mesh); coins.splice(i, 1);
+            refreshUI();
+          }
+        }
+
+        // Вспышки
+        for (let i = fxList.length - 1; i >= 0; i--) {
+          const f = fxList[i];
+          f.life -= dt;
+          const p = 1 - Math.max(0, f.life / f.maxLife);
+          f.mesh.scale.setScalar(1 + p * 2.3);
+          f.mesh.material.opacity = (1 - p) * 0.88;
+          if (f.life <= 0) { scene.remove(f.mesh); fxList.splice(i, 1); }
+        }
+
+        // Динамичная камера
+        const speedRatio = Math.min(1, Math.abs(car.speed) / 45);
+        const leadDist = 6.5 * speedRatio;
+        const targetLook = new THREE.Vector3(
+          car.x + Math.sin(car.angle) * leadDist, 2.6, car.z + Math.cos(car.angle) * leadDist
+        );
+        const camDist = 22.5 + speedRatio * 5.5;
+        const camH = 16.5 + speedRatio * 3.5;
+        const desiredPos = new THREE.Vector3(
+          car.x - Math.sin(car.angle) * camDist, camH, car.z - Math.cos(car.angle) * camDist
+        );
+
+        camPos.lerp(desiredPos, 1 - Math.pow(0.001, dt));
+        camLook.lerp(targetLook, 1 - Math.pow(0.0005, dt));
+        camShake = Math.max(0, camShake - dt * 2.8);
+
+        camera.position.set(
+          camPos.x + (Math.random() - 0.5) * camShake,
+          camPos.y + (Math.random() - 0.5) * camShake * 0.7,
+          camPos.z
+        );
+        camera.lookAt(camLook);
+        drawRadar();
+      } else {
+        const t = now * 0.00035;
+        camera.position.set(Math.sin(t) * 28, 16, Math.cos(t) * 28);
+        camera.lookAt(0, 2.2, 0);
+      }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+
+    // --- Интерфейс и гараж ---
+    function refreshUI() {
+      document.getElementById("hud-lives").textContent = car.lives;
+      document.getElementById("hud-hp").textContent = Math.ceil(car.hp);
+      document.getElementById("hud-level").textContent = level;
+      document.getElementById("hud-score").textContent = score;
+      document.getElementById("hud-best").textContent = Math.max(score, save.best);
+      document.getElementById("hud-coins").textContent = save.coins;
+      document.getElementById("menu-best").textContent = save.best;
+      document.getElementById("menu-coins").textContent = save.coins;
+      document.getElementById("garage-coins").textContent = save.coins;
+    }
+
+    function renderGarage() {
+      const list = document.getElementById("garage-list");
+      list.innerHTML = "";
+      for (const def of UPGRADE_DEFS) {
+        const lvl = save.upgrades[def.key];
+        const maxed = lvl >= 30;
+        const cost = getUpgradeCost(def, lvl);
+        const card = document.createElement("div");
+        card.className = "upg-card";
+        card.innerHTML = `
+          <div>
+            <h3>${def.name} · Ур. ${lvl}/30</h3>
+            <p>${def.desc}</p>
+          </div>
+          <button class="upg-btn" ${maxed || save.coins < cost ? "disabled" : ""}>
+            ${maxed ? "МАКС. 30" : `Купить за 🪙 ${cost}`}
+          </button>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (lvl < 30 && save.coins >= cost) {
+            save.coins -= cost;
+            save.upgrades[def.key] += 1;
+            playTone(640, "triangle", 0.14, 0.08, 960);
+            persistSave();
+            renderGarage();
+          }
+        });
+        list.appendChild(card);
+      }
+    }
+
+    function openGarage() {
+      renderGarage();
+      document.getElementById("garage-modal").style.display = "flex";
+    }
+
+    document.getElementById("btn-play").addEventListener("click", startNewRun);
+    document.getElementById("btn-retry").addEventListener("click", startNewRun);
+    document.getElementById("btn-open-garage").addEventListener("click", openGarage);
+    document.getElementById("btn-hud-garage").addEventListener("click", openGarage);
+    document.getElementById("btn-go-garage").addEventListener("click", openGarage);
+    document.getElementById("btn-close-garage").addEventListener("click", () => {
+      document.getElementById("garage-modal").style.display = "none";
+      refreshUI();
+    });
+
+    document.getElementById("btn-menu").addEventListener("click", () => {
+      gameActive = false;
+      nukeReady = false;
+      document.getElementById("nuke-prompt").style.display = "none";
+      document.getElementById("hud").style.display = "none";
+      document.getElementById("radar-wrap").style.display = "none";
+      document.getElementById("mobile-controls").style.display = "none";
+      document.getElementById("menu-screen").style.display = "flex";
+    });
+
+    const soundBtn = document.getElementById("btn-sound");
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? "🔊 Звук" : "🔇 Выкл";
+      soundBtn.classList.toggle("muted", !soundOn);
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    refreshUI();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
